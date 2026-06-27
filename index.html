@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <meta name="description" content="Dev-Emmanuel's personal dashboard — profile, to-do list, quiz, and password generator.">
+  <title>Dev-Emmanuel Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  
+  <button id="darkModeToggle" aria-label="Dark mode">
+    <i class="bi bi-moon-fill"></i>
+  </button>
+
+  <main class="container">
+    <header class="dashboard-header">
+      <h1><i class="bi bi-grid-1x2-fill"></i> Dev-Eemmanuel <span>Dashboard</span></h1>
+    </header>
+
+    
+    <section id="profileSection">
+      <h2><i class="bi bi-person-badge"></i> Profile Card</h2>
+      <div id="profileCard">
+      </div>
+      <div class="profile-actions">
+        <button id="editProfileBtn"><i class="bi bi-pencil-square"></i> Edit profile</button>
+        <button id="addFieldBtn"><i class="bi bi-plus-circle"></i> Add custom field</button>
+      </div>
+      <div id="addFieldInline" class="add-field-inline" style="display: none;">
+        <label>Field name: <input type="text" id="inlineFieldKey" placeholder="e.g., Hobby"></label>
+        <label>Value: <input type="text" id="inlineFieldValue" placeholder="e.g., Reading"></label>
+        <div class="profile-actions">
+          <button id="confirmAddFieldBtn"><i class="bi bi-plus-lg"></i> Add</button>
+          <button id="cancelAddFieldBtn">Cancel</button>
+        </div>
+      </div>
+      
+      <div id="editProfilePanel" style="display: none;">
+        <h3>Edit your information</h3>
+        <label>First name: <input type="text" id="editFirstname"></label>
+        <label>Field of study: <input type="text" id="editStudy"></label>
+        <label>City: <input type="text" id="editCity"></label>
+        <label>Bio: <textarea id="editBio" rows="2"></textarea></label>
+        <div id="customFieldsEditor"></div>
+        <button id="saveProfileBtn"><i class="bi bi-save"></i> Save changes</button>
+        <button id="cancelEditBtn">Cancel</button>
+      </div>
+    </section>
+
+    <!--TO-DO LIST  -->
+    <section id="todoSection">
+      <h2><i class="bi bi-check2-square"></i> To-Do List</h2>
+      <div class="todo-input">
+        <input type="text" id="newTaskInput" placeholder="Write a new task...">
+        <button id="addTaskBtn"><i class="bi bi-plus-lg"></i> Add</button>
+      </div>
+      <ul id="todoList"></ul>
+      <p id="remainingCounter">Remaining: 0</p>
+    </section>
+
+    <!--MINI QUIZ-->
+    <section id="quizSection">
+      <h2><i class="bi bi-question-circle"></i> Web Dev Quiz</h2>
+      <div id="quizArea">
+        <p id="quizProgress">Question 1 / 5</p>
+        <div id="quizQuestion" class="quiz-question"></div>
+        <div id="quizAnswers" class="quiz-answers"></div>
+        <p id="quizScore">Score: 0 / 5</p>
+        <button id="nextQuizBtn" disabled>Next question →</button>
+        <button id="restartQuizBtn" style="display: none;">⟳ Restart quiz</button>
+      </div>
+    </section>
+
+    <!--MODULE D : PASSWORD GENERATOR-->
+    <section id="passwordSection">
+      <h2><i class="bi bi-shield-lock"></i> Password Generator</h2>
+      <div class="pw-controls">
+        <label>Length: <input type="range" id="pwLength" min="4" max="20" value="12"> <span id="lengthValue">12</span></label>
+        <div>
+          <label><input type="checkbox" id="includeUpper" checked> Uppercase (A-Z)</label>
+          <label><input type="checkbox" id="includeLower" checked> Lowercase (a-z)</label>
+          <label><input type="checkbox" id="includeDigits" checked> Digits (0-9)</label>
+          <label><input type="checkbox" id="includeSymbols"> Symbols (!@#$%^&*)</label>
+        </div>
+        <button id="generatePwBtn"><i class="bi bi-arrow-repeat"></i> Generate password</button>
+        <div class="password-output">
+          <div id="generatedPassword" class="password-display"></div>
+          <button id="copyPwBtn" aria-label="Copy password"><i class="bi bi-clipboard"></i></button>
+        </div>
+        <div id="strengthIndicator" class="strength"></div>
+      </div>
+    </section>
+
+    <footer class="dashboard-footer">
+      <p>Built by <strong>Dev-Emmanuel</strong> — 2026</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
