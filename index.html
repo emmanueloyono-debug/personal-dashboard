@@ -11,13 +11,15 @@
 </head>
 <body>
   
-  <button id="darkModeToggle" aria-label="Dark mode">
-    <i class="bi bi-moon-fill"></i>
-  </button>
+  <div class="top-controls">
+    <button id="darkModeToggle" aria-label="Dark mode">
+      <i class="bi bi-moon-fill"></i>
+    </button>
+  </div>
 
   <main class="container">
     <header class="dashboard-header">
-      <h1><i class="bi bi-grid-1x2-fill"></i> Dev-Eemmanuel <span>Dashboard</span></h1>
+      <h1><i class="bi bi-grid-1x2-fill"></i> Dev-Emmanuel <span>Dashboard</span></h1>
     </header>
 
     
@@ -43,7 +45,10 @@
         <label>First name: <input type="text" id="editFirstname"></label>
         <label>Field of study: <input type="text" id="editStudy"></label>
         <label>City: <input type="text" id="editCity"></label>
-        <label>Bio: <textarea id="editBio" rows="2"></textarea></label>
+        <div class="bio-edit-group">
+          <label>Bio: <textarea id="editBio" rows="2"></textarea></label>
+          <button type="button" id="optimizeBioBtn" class="ai-btn-inline"><i class="bi bi-magic"></i> Optimize with AI</button>
+        </div>
         <div id="customFieldsEditor"></div>
         <button id="saveProfileBtn"><i class="bi bi-save"></i> Save changes</button>
         <button id="cancelEditBtn">Cancel</button>
@@ -64,6 +69,12 @@
     <!--MINI QUIZ-->
     <section id="quizSection">
       <h2><i class="bi bi-question-circle"></i> Web Dev Quiz</h2>
+      
+      <div class="quiz-generator-box">
+        <input type="text" id="quizTopicInput" placeholder="Enter topic (e.g., JavaScript, Python, CSS, History)...">
+        <button id="generateQuizBtn"><i class="bi bi-magic"></i> Generate with AI</button>
+      </div>
+
       <div id="quizArea">
         <p id="quizProgress">Question 1 / 5</p>
         <div id="quizQuestion" class="quiz-question"></div>
@@ -98,6 +109,28 @@
       <p>Built by <strong>Dev-Emmanuel</strong> — 2026</p>
     </footer>
   </main>
+
+  <!-- AI Chatbot Floating Panel -->
+  <div id="chatWidget" class="chat-widget">
+    <button id="chatToggle" class="chat-toggle" aria-label="Open Chatbot">
+      <i class="bi bi-chat-dots-fill"></i>
+    </button>
+    <div id="chatBox" class="chat-box" style="display: none;">
+      <div class="chat-header">
+        <h3><i class="bi bi-robot"></i> Groq Assistant</h3>
+        <button id="closeChat" aria-label="Close Chat">&times;</button>
+      </div>
+      <div id="chatMessages" class="chat-messages">
+        <div class="chat-message system">
+          Hello Emmanuel! I am your Groq AI assistant. Feel free to ask me anything or request help breaking down your tasks!
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <input type="text" id="chatInput" placeholder="Ask something...">
+        <button id="sendChatBtn"><i class="bi bi-send-fill"></i></button>
+      </div>
+    </div>
+  </div>
 
   <script src="script.js"></script>
 </body>
