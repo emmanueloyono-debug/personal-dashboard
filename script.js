@@ -6,7 +6,16 @@ let profile = {
   extraFields: {}     
 };
 
-let tasks = [];       
+let tasks = [];
+let taskFilter = "All";
+let notes = "";
+let favoriteTopics = [];
+let passwordHistory = [];
+let currentLanguage = "en";
+let pomodoroSeconds = 25 * 60;
+let pomodoroInterval = null;
+let remoteSaveTimer = null;
+let remoteStateReady = false;
 let currentQuestionIndex = 0;
 let quizScore = 0;
 let quizQuestions = []; 
@@ -15,6 +24,11 @@ let chatHistory = [];
 function saveToLocalStorage() {
   localStorage.setItem("dashboard_profile", JSON.stringify(profile));
   localStorage.setItem("dashboard_tasks", JSON.stringify(tasks));
+  localStorage.setItem("dashboard_notes", notes);
+  localStorage.setItem("dashboard_favorite_topics", JSON.stringify(favoriteTopics));
+  localStorage.setItem("dashboard_password_history", JSON.stringify(passwordHistory));
+  localStorage.setItem("dashboard_language", currentLanguage);
+  scheduleRemoteSave();
 }
 
 function loadFromLocalStorage() {
@@ -24,7 +38,123 @@ function loadFromLocalStorage() {
   }
   const savedTasks = localStorage.getItem("dashboard_tasks");
   if (savedTasks) {
-    tasks = JSON.parse(savedTasks);
+    tasks = JSON.parse(savedTasks).map(task => ({
+      category: "Personal",
+      dueDate: "",
+      reminderShown: false,
+      ...task
+    }));
+  }
+  notes = localStorage.getItem("dashboard_notes") || "";
+  favoriteTopics = JSON.parse(localStorage.getItem("dashboard_favorite_topics") || "[]");
+  passwordHistory = JSON.parse(localStorage.getItem("dashboard_password_history") || "[]");
+  currentLanguage = localStorage.getItem("dashboard_language") || "en";
+}
+
+const i18n = {
+  en: {
+    profileTitle: "Profile Card",
+    editProfile: "Edit profile",
+    addCustomField: "Add custom field",
+    todoTitle: "To-Do List",
+    add: "Add",
+    weatherTitle: "Weather",
+    update: "Update",
+    notesTitle: "Notes",
+    clear: "Clear",
+    pomodoroTitle: "Pomodoro",
+    remaining: "Remaining",
+    overdue: "Overdue",
+    noTasks: "No tasks yet. Add one above!",
+    saved: "Saved",
+    saving: "Saving..."
+  },
+  fr: {
+    profileTitle: "Profil",
+    editProfile: "Modifier le profil",
+    addCustomField: "Ajouter un champ",
+    todoTitle: "Liste de tâches",
+    add: "Ajouter",
+    weatherTitle: "Météo",
+    update: "Mettre à jour",
+    notesTitle: "Notes",
+    clear: "Effacer",
+    pomodoroTitle: "Pomodoro",
+    remaining: "Restantes",
+    overdue: "En retard",
+    noTasks: "Aucune tâche. Ajoutez-en une ci-dessus !",
+    saved: "Enregistré",
+    saving: "Enregistrement..."
+  }
+};
+
+function t(key) {
+  return i18n[currentLanguage][key] || i18n.en[key] || key;
+}
+
+function getDashboardState() {
+  return {
+    profile,
+    tasks,
+    notes,
+    favoriteTopics,
+    passwordHistory,
+    currentLanguage
+  };
+}
+
+function applyDashboardState(state) {
+  if (!state || typeof state !== "object") return;
+  if (state.profile) profile = { ...profile, ...state.profile };
+  if (Array.isArray(state.tasks)) {
+    tasks = state.tasks.map(task => ({
+      category: "Personal",
+      dueDate: "",
+      reminderShown: false,
+      ...task
+    }));
+  }
+  if (typeof state.notes === "string") notes = state.notes;
+  if (Array.isArray(state.favoriteTopics)) favoriteTopics = state.favoriteTopics;
+  if (Array.isArray(state.passwordHistory)) passwordHistory = state.passwordHistory;
+  if (state.currentLanguage) currentLanguage = state.currentLanguage;
+}
+
+function scheduleRemoteSave() {
+  if (!remoteStateReady) return;
+  clearTimeout(remoteSaveTimer);
+  remoteSaveTimer = setTimeout(saveRemoteState, 400);
+}
+
+async function saveRemoteState() {
+  try {
+    await fetch("/.netlify/functions/dashboard-state", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(getDashboardState())
+    });
+  } catch (err) {
+    console.warn("Remote dashboard save skipped:", err);
+  }
+}
+
+async function loadRemoteState() {
+  try {
+    const response = await fetch("/.netlify/functions/dashboard-state");
+    if (!response.ok) throw new Error(`Status ${response.status}`);
+    const state = await response.json();
+    applyDashboardState(state);
+    saveToLocalStorage();
+    renderProfileCard();
+    renderTodoList();
+    renderFavoriteTopics();
+    renderPasswordHistory();
+    renderNotes();
+    applyI18n();
+  } catch (err) {
+    console.warn("Remote dashboard load skipped:", err);
+  } finally {
+    remoteStateReady = true;
   }
 }
 
@@ -195,22 +325,36 @@ function renderTodoList() {
   const listContainer = document.getElementById("todoList");
   if (!listContainer) return;
   let html = "";
-  tasks.forEach((task, idx) => {
+  const visibleTasks = tasks
+    .map((task, idx) => ({ task, idx }))
+    .filter(({ task }) => taskFilter === "All" || task.category === taskFilter || (taskFilter === "Overdue" && isOverdue(task)));
+
+  visibleTasks.forEach(({ task, idx }) => {
     const doneClass = task.done ? "done" : "";
     const checkedAttr = task.done ? "checked" : "";
-    html += `<li class="todo-item ${doneClass}" data-index="${idx}">
-      <input type="checkbox" class="todo-checkbox" ${checkedAttr} data-index="${idx}">
-      <span>${escapeHtml(task.text)}</span>
+    const overdueClass = isOverdue(task) ? "overdue" : "";
+    const dueLabel = task.dueDate ? `<small class="task-due ${overdueClass}"><i class="bi bi-calendar-event"></i> ${formatDate(task.dueDate)}${isOverdue(task) ? ` · ${t("overdue")}` : ""}</small>` : "";
+    html += `<li class="todo-item ${doneClass} ${overdueClass}" data-index="${idx}">
+      <input type="checkbox" class="todo-checkbox" ${checkedAttr} data-index="${idx}" aria-label="Mark ${escapeHtml(task.text)} complete">
+      <div class="task-main">
+        <span>${escapeHtml(task.text)}</span>
+        <div class="task-meta">
+          <span class="task-tag ${escapeHtml(task.category || "Personal").toLowerCase()}">${escapeHtml(task.category || "Personal")}</span>
+          ${dueLabel}
+        </div>
+      </div>
       <div class="todo-actions">
-        <button class="ai-suggest-todo" data-index="${idx}" title="Break down with Grok AI"><i class="bi bi-magic"></i></button>
-        <button class="delete-todo" data-index="${idx}"><i class="bi bi-trash3"></i></button>
+        <button class="ai-suggest-todo" data-index="${idx}" title="Break down with Groq AI" aria-label="Break down task"><i class="bi bi-magic"></i></button>
+        <button class="delete-todo" data-index="${idx}" aria-label="Delete task"><i class="bi bi-trash3"></i></button>
       </div>
     </li>`;
   });
-  listContainer.innerHTML = html || `<li class="todo-empty"><i class="bi bi-inbox"></i>No tasks yet. Add one above!</li>`;
+  listContainer.innerHTML = html || `<li class="todo-empty"><i class="bi bi-inbox"></i>${t("noTasks")}</li>`;
 
   const remaining = tasks.filter(t => !t.done).length;
-  document.getElementById("remainingCounter").innerHTML = `Remaining: ${remaining}`;
+  const overdue = tasks.filter(isOverdue).length;
+  document.getElementById("remainingCounter").innerHTML = `${t("remaining")}: ${remaining} · ${t("overdue")}: ${overdue}`;
+  renderPomodoroTasks();
 
   document.querySelectorAll(".todo-checkbox").forEach(cb => {
     cb.addEventListener("change", () => {
@@ -251,7 +395,7 @@ function renderTodoList() {
         const parsed = JSON.parse(responseText);
         if (parsed && Array.isArray(parsed.subtasks)) {
           // Insert subtasks right after the parent task
-          const subtasksToAdd = parsed.subtasks.map(t => ({ text: `↳ ${t}`, done: false }));
+          const subtasksToAdd = parsed.subtasks.map(t => ({ text: `↳ ${t}`, done: false, category: parentTask.category || "Work", dueDate: parentTask.dueDate || "", reminderShown: false }));
           tasks.splice(idx + 1, 0, ...subtasksToAdd);
           renderTodoList();
           saveToLocalStorage();
@@ -265,12 +409,46 @@ function renderTodoList() {
 
 function addNewTask() {
   const input = document.getElementById("newTaskInput");
+  const categoryInput = document.getElementById("taskCategory");
+  const dueDateInput = document.getElementById("taskDueDate");
   const text = input.value.trim();
   if (text === "") return;
-  tasks.push({ text: text, done: false });
+  tasks.push({
+    text: text,
+    done: false,
+    category: categoryInput.value,
+    dueDate: dueDateInput.value,
+    reminderShown: false
+  });
   input.value = "";
+  dueDateInput.value = "";
   renderTodoList();
+  checkTaskReminders();
   saveToLocalStorage();
+}
+
+function isOverdue(task) {
+  if (!task.dueDate || task.done) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(`${task.dueDate}T00:00:00`);
+  return due < today;
+}
+
+function formatDate(value) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString(currentLanguage === "fr" ? "fr-FR" : "en-US", {
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function checkTaskReminders() {
+  const overdueTasks = tasks.filter(task => isOverdue(task) && !task.reminderShown);
+  if (overdueTasks.length) {
+    overdueTasks.forEach(task => task.reminderShown = true);
+    alert(`${t("overdue")}: ${overdueTasks.map(task => task.text).join(", ")}`);
+    saveToLocalStorage();
+  }
 }
 
 // QUIZ 
@@ -353,6 +531,29 @@ function restartQuiz() {
   updateQuizUI();
 }
 
+function renderFavoriteTopics() {
+  const container = document.getElementById("favoriteTopics");
+  if (!container) return;
+  container.innerHTML = favoriteTopics.length
+    ? favoriteTopics.map(topic => `<button class="topic-chip" data-topic="${escapeHtml(topic)}"><i class="bi bi-bookmark-fill"></i> ${escapeHtml(topic)}</button>`).join("")
+    : "";
+  document.querySelectorAll(".topic-chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById("quizTopicInput").value = btn.getAttribute("data-topic");
+      generateAIQuiz();
+    });
+  });
+}
+
+function saveFavoriteTopic() {
+  const input = document.getElementById("quizTopicInput");
+  const topic = input.value.trim();
+  if (!topic || favoriteTopics.includes(topic)) return;
+  favoriteTopics = [topic, ...favoriteTopics].slice(0, 8);
+  renderFavoriteTopics();
+  saveToLocalStorage();
+}
+
 // Generate Quiz with DeepSeek AI
 async function generateAIQuiz() {
   const topicInput = document.getElementById("quizTopicInput");
@@ -412,6 +613,9 @@ function generatePassword() {
     password += charset[randomIndex];
   }
   document.getElementById("generatedPassword").textContent = password;
+  passwordHistory = [password, ...passwordHistory.filter(item => item !== password)].slice(0, 6);
+  renderPasswordHistory();
+  saveToLocalStorage();
 
   let strength = "weak";
   let typesCount = [includeUpper, includeLower, includeDigits, includeSymbols].filter(Boolean).length;
@@ -420,6 +624,142 @@ function generatePassword() {
   const strengthDiv = document.getElementById("strengthIndicator");
   strengthDiv.textContent = `Strength: ${strength}`;
   strengthDiv.className = `strength ${strength}`;
+}
+
+function renderPasswordHistory() {
+  const list = document.getElementById("passwordHistory");
+  if (!list) return;
+  list.innerHTML = passwordHistory.length
+    ? passwordHistory.map(password => `<li><code>${escapeHtml(password)}</code><button class="copy-history-pw" data-password="${escapeHtml(password)}" aria-label="Copy previous password"><i class="bi bi-clipboard"></i></button></li>`).join("")
+    : `<li class="empty-history">No generated passwords yet.</li>`;
+  document.querySelectorAll(".copy-history-pw").forEach(btn => {
+    btn.addEventListener("click", () => navigator.clipboard.writeText(btn.getAttribute("data-password")));
+  });
+}
+
+function applyI18n() {
+  document.documentElement.lang = currentLanguage;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.getAttribute("data-i18n");
+    const icon = el.querySelector("i");
+    el.innerHTML = `${icon ? icon.outerHTML + " " : ""}${t(key)}`;
+  });
+  document.getElementById("languageToggle").setAttribute("aria-label", currentLanguage === "en" ? "Switch to French" : "Passer en anglais");
+  document.getElementById("languageToggle").title = currentLanguage === "en" ? "FR" : "EN";
+  renderTodoList();
+  renderNotes();
+}
+
+function initHighContrast() {
+  const saved = localStorage.getItem("dashboard_high_contrast");
+  if (saved === "true") document.body.classList.add("high-contrast");
+  document.getElementById("contrastToggle").addEventListener("click", () => {
+    document.body.classList.toggle("high-contrast");
+    localStorage.setItem("dashboard_high_contrast", document.body.classList.contains("high-contrast"));
+  });
+}
+
+function renderNotes() {
+  const input = document.getElementById("notesInput");
+  const preview = document.getElementById("notesPreview");
+  const status = document.getElementById("notesStatus");
+  if (!input || !preview) return;
+  input.value = notes;
+  preview.innerHTML = markdownToHtml(notes || "_Nothing written yet._");
+  status.textContent = t("saved");
+}
+
+function markdownToHtml(markdown) {
+  return escapeHtml(markdown)
+    .replace(/^### (.*)$/gm, "<h4>$1</h4>")
+    .replace(/^## (.*)$/gm, "<h3>$1</h3>")
+    .replace(/^# (.*)$/gm, "<h3>$1</h3>")
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*(.*?)\*/g, "<em>$1</em>")
+    .replace(/^- (.*)$/gm, "<p>• $1</p>")
+    .replace(/\n/g, "<br>");
+}
+
+function loadWeather() {
+  const cityInput = document.getElementById("weatherCityInput");
+  const widget = document.getElementById("weatherWidget");
+  const city = cityInput.value.trim() || profile.city || "Yaoundé";
+  cityInput.value = city;
+  widget.innerHTML = `<i class="bi bi-hourglass-split"></i> Loading ${escapeHtml(city)}...`;
+  fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`)
+    .then(res => res.json())
+    .then(data => {
+      if (!data.results || !data.results.length) throw new Error("City not found");
+      const place = data.results[0];
+      return fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code,wind_speed_10m`)
+        .then(res => res.json())
+        .then(weather => ({ place, weather }));
+    })
+    .then(({ place, weather }) => {
+      const current = weather.current;
+      widget.innerHTML = `<div><strong>${escapeHtml(place.name)}</strong><span>${weatherLabel(current.weather_code)}</span></div><strong>${Math.round(current.temperature_2m)}°C</strong><small>Wind ${Math.round(current.wind_speed_10m)} km/h</small>`;
+      localStorage.setItem("dashboard_weather_city", city);
+    })
+    .catch(() => {
+      widget.innerHTML = `<i class="bi bi-exclamation-triangle"></i> Weather unavailable for ${escapeHtml(city)}.`;
+    });
+}
+
+function weatherLabel(code) {
+  if ([0, 1].includes(code)) return "Clear";
+  if ([2, 3].includes(code)) return "Cloudy";
+  if ([45, 48].includes(code)) return "Fog";
+  if (code >= 51 && code <= 67) return "Rain";
+  if (code >= 71 && code <= 77) return "Snow";
+  if (code >= 80 && code <= 99) return "Storm";
+  return "Mild";
+}
+
+function renderPomodoroTasks() {
+  const select = document.getElementById("pomodoroTaskSelect");
+  if (!select) return;
+  const openTasks = tasks.map((task, idx) => ({ task, idx })).filter(({ task }) => !task.done);
+  select.innerHTML = openTasks.length
+    ? openTasks.map(({ task, idx }) => `<option value="${idx}">${escapeHtml(task.text)}</option>`).join("")
+    : `<option value="">No open tasks</option>`;
+}
+
+function updatePomodoroDisplay() {
+  const minutes = String(Math.floor(pomodoroSeconds / 60)).padStart(2, "0");
+  const seconds = String(pomodoroSeconds % 60).padStart(2, "0");
+  document.getElementById("pomodoroTime").textContent = `${minutes}:${seconds}`;
+}
+
+function startPomodoro() {
+  if (pomodoroInterval) return;
+  pomodoroInterval = setInterval(() => {
+    pomodoroSeconds = Math.max(0, pomodoroSeconds - 1);
+    updatePomodoroDisplay();
+    if (pomodoroSeconds === 0) {
+      pausePomodoro();
+      alert("Pomodoro complete.");
+    }
+  }, 1000);
+}
+
+function pausePomodoro() {
+  clearInterval(pomodoroInterval);
+  pomodoroInterval = null;
+}
+
+function resetPomodoro() {
+  pausePomodoro();
+  pomodoroSeconds = 25 * 60;
+  updatePomodoroDisplay();
+}
+
+function completePomodoroTask() {
+  const idx = parseInt(document.getElementById("pomodoroTaskSelect").value);
+  if (!Number.isNaN(idx) && tasks[idx]) {
+    tasks[idx].done = true;
+    renderTodoList();
+    saveToLocalStorage();
+  }
 }
 
 // Dark Mode
@@ -523,7 +863,15 @@ window.addEventListener("DOMContentLoaded", () => {
   renderTodoList();
   initQuiz();
   generatePassword();
+  renderPasswordHistory();
+  renderFavoriteTopics();
+  renderNotes();
+  initHighContrast();
   initDarkMode();
+  applyI18n();
+  document.getElementById("weatherCityInput").value = localStorage.getItem("dashboard_weather_city") || profile.city || "";
+  loadWeather();
+  loadRemoteState();
 
   // (Settings modal removed — API key is hardcoded in GROK_API_KEY)
 
@@ -558,12 +906,52 @@ window.addEventListener("DOMContentLoaded", () => {
   // Todo listeners
   document.getElementById("addTaskBtn").addEventListener("click", addNewTask);
   document.getElementById("newTaskInput").addEventListener("keypress", (e) => { if (e.key === "Enter") addNewTask(); });
+  document.querySelectorAll(".task-filter").forEach(btn => {
+    btn.addEventListener("click", () => {
+      taskFilter = btn.getAttribute("data-filter");
+      document.querySelectorAll(".task-filter").forEach(item => item.classList.remove("active"));
+      btn.classList.add("active");
+      renderTodoList();
+    });
+  });
+  checkTaskReminders();
 
   // Quiz listeners
   document.getElementById("nextQuizBtn").addEventListener("click", nextQuestion);
   document.getElementById("restartQuizBtn").addEventListener("click", restartQuiz);
   document.getElementById("generateQuizBtn").addEventListener("click", generateAIQuiz);
+  document.getElementById("saveTopicBtn").addEventListener("click", saveFavoriteTopic);
   document.getElementById("quizTopicInput").addEventListener("keypress", (e) => { if (e.key === "Enter") generateAIQuiz(); });
+
+  // Weather, notes, Pomodoro, accessibility listeners
+  document.getElementById("loadWeatherBtn").addEventListener("click", loadWeather);
+  document.getElementById("weatherCityInput").addEventListener("keypress", (e) => { if (e.key === "Enter") loadWeather(); });
+  document.getElementById("notesInput").addEventListener("input", (e) => {
+    notes = e.target.value;
+    document.getElementById("notesStatus").textContent = t("saving");
+    renderNotes();
+    saveToLocalStorage();
+  });
+  document.getElementById("clearNotesBtn").addEventListener("click", () => {
+    notes = "";
+    renderNotes();
+    saveToLocalStorage();
+  });
+  document.getElementById("startPomodoroBtn").addEventListener("click", startPomodoro);
+  document.getElementById("pausePomodoroBtn").addEventListener("click", pausePomodoro);
+  document.getElementById("resetPomodoroBtn").addEventListener("click", resetPomodoro);
+  document.getElementById("completePomodoroBtn").addEventListener("click", completePomodoroTask);
+  updatePomodoroDisplay();
+  document.getElementById("languageToggle").addEventListener("click", () => {
+    currentLanguage = currentLanguage === "en" ? "fr" : "en";
+    applyI18n();
+    saveToLocalStorage();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey && e.key.toLowerCase() === "n") document.getElementById("newTaskInput").focus();
+    if (e.altKey && e.key.toLowerCase() === "p") startPomodoro();
+    if (e.altKey && e.key.toLowerCase() === "l") document.getElementById("languageToggle").click();
+  });
 
   // Password Generator listeners
   document.getElementById("pwLength").addEventListener("input", (e) => {
