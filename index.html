@@ -12,6 +12,12 @@
 <body>
   
   <div class="top-controls">
+    <button id="languageToggle" aria-label="Switch language">
+      <i class="bi bi-translate"></i>
+    </button>
+    <button id="contrastToggle" aria-label="High contrast mode">
+      <i class="bi bi-circle-half"></i>
+    </button>
     <button id="darkModeToggle" aria-label="Dark mode">
       <i class="bi bi-moon-fill"></i>
     </button>
@@ -24,12 +30,12 @@
 
     
     <section id="profileSection">
-      <h2><i class="bi bi-person-badge"></i> Profile Card</h2>
+      <h2 data-i18n="profileTitle"><i class="bi bi-person-badge"></i> Profile Card</h2>
       <div id="profileCard">
       </div>
       <div class="profile-actions">
-        <button id="editProfileBtn"><i class="bi bi-pencil-square"></i> Edit profile</button>
-        <button id="addFieldBtn"><i class="bi bi-plus-circle"></i> Add custom field</button>
+        <button id="editProfileBtn"><i class="bi bi-pencil-square"></i> <span data-i18n="editProfile">Edit profile</span></button>
+        <button id="addFieldBtn"><i class="bi bi-plus-circle"></i> <span data-i18n="addCustomField">Add custom field</span></button>
       </div>
       <div id="addFieldInline" class="add-field-inline" style="display: none;">
         <label>Field name: <input type="text" id="inlineFieldKey" placeholder="e.g., Hobby"></label>
@@ -57,13 +63,61 @@
 
     <!--TO-DO LIST  -->
     <section id="todoSection">
-      <h2><i class="bi bi-check2-square"></i> To-Do List</h2>
+      <h2 data-i18n="todoTitle"><i class="bi bi-check2-square"></i> To-Do List</h2>
       <div class="todo-input">
-        <input type="text" id="newTaskInput" placeholder="Write a new task...">
-        <button id="addTaskBtn"><i class="bi bi-plus-lg"></i> Add</button>
+        <input type="text" id="newTaskInput" placeholder="Write a new task..." aria-label="New task">
+        <select id="taskCategory" aria-label="Task category">
+          <option value="Work">Work</option>
+          <option value="Personal">Personal</option>
+          <option value="Urgent">Urgent</option>
+        </select>
+        <input type="date" id="taskDueDate" aria-label="Task due date">
+        <button id="addTaskBtn"><i class="bi bi-plus-lg"></i> <span data-i18n="add">Add</span></button>
+      </div>
+      <div class="todo-filters" role="group" aria-label="Filter tasks">
+        <button class="task-filter active" data-filter="All">All</button>
+        <button class="task-filter" data-filter="Work">Work</button>
+        <button class="task-filter" data-filter="Personal">Personal</button>
+        <button class="task-filter" data-filter="Urgent">Urgent</button>
+        <button class="task-filter" data-filter="Overdue">Overdue</button>
       </div>
       <ul id="todoList"></ul>
       <p id="remainingCounter">Remaining: 0</p>
+    </section>
+
+    <section id="weatherSection">
+      <h2 data-i18n="weatherTitle"><i class="bi bi-cloud-sun"></i> Weather</h2>
+      <div class="weather-controls">
+        <input type="text" id="weatherCityInput" placeholder="Enter your city..." aria-label="Weather city">
+        <button id="loadWeatherBtn"><i class="bi bi-arrow-clockwise"></i> <span data-i18n="update">Update</span></button>
+      </div>
+      <div id="weatherWidget" class="weather-widget" aria-live="polite"></div>
+    </section>
+
+    <section id="notesSection">
+      <h2 data-i18n="notesTitle"><i class="bi bi-journal-text"></i> Notes</h2>
+      <textarea id="notesInput" rows="8" placeholder="# Notes" aria-label="Markdown notes"></textarea>
+      <div class="notes-meta">
+        <span id="notesStatus">Saved</span>
+        <button id="clearNotesBtn"><i class="bi bi-trash3"></i> <span data-i18n="clear">Clear</span></button>
+      </div>
+      <div id="notesPreview" class="notes-preview" aria-label="Markdown preview"></div>
+    </section>
+
+    <section id="pomodoroSection">
+      <h2 data-i18n="pomodoroTitle"><i class="bi bi-stopwatch"></i> Pomodoro</h2>
+      <div class="pomodoro-grid">
+        <div class="pomodoro-time" id="pomodoroTime" aria-live="polite">25:00</div>
+        <label>Focus task
+          <select id="pomodoroTaskSelect" aria-label="Pomodoro task"></select>
+        </label>
+      </div>
+      <div class="pomodoro-actions">
+        <button id="startPomodoroBtn"><i class="bi bi-play-fill"></i> Start</button>
+        <button id="pausePomodoroBtn"><i class="bi bi-pause-fill"></i> Pause</button>
+        <button id="resetPomodoroBtn"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+        <button id="completePomodoroBtn"><i class="bi bi-check2"></i> Complete task</button>
+      </div>
     </section>
 
     <!--MINI QUIZ-->
@@ -73,7 +127,9 @@
       <div class="quiz-generator-box">
         <input type="text" id="quizTopicInput" placeholder="Enter topic (e.g., JavaScript, Python, CSS, History)...">
         <button id="generateQuizBtn"><i class="bi bi-magic"></i> Generate with AI</button>
+        <button id="saveTopicBtn"><i class="bi bi-bookmark-plus"></i> Save topic</button>
       </div>
+      <div id="favoriteTopics" class="favorite-topics" aria-label="Favorite quiz topics"></div>
 
       <div id="quizArea">
         <p id="quizProgress">Question 1 / 5</p>
@@ -102,6 +158,10 @@
           <button id="copyPwBtn" aria-label="Copy password"><i class="bi bi-clipboard"></i></button>
         </div>
         <div id="strengthIndicator" class="strength"></div>
+        <div class="password-history-wrap">
+          <h3><i class="bi bi-clock-history"></i> Password history</h3>
+          <ul id="passwordHistory" class="password-history"></ul>
+        </div>
       </div>
     </section>
 
